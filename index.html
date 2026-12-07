@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5 en Línea</title>
+<style>
+  :root {
+    --accent: #ffb84d;
+    --accent2: #4dd2ff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Segoe UI', 'Trebuchet MS', sans-serif;
+    background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+    color: #fff;
+    overflow: hidden;
+  }
+
+  .screen {
+    position: absolute; inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 20px;
+    overflow-y: auto;
+    z-index: 1;
+  }
+  .screen.active { display: flex; }
+
+  /* ---------- LOGO ---------- */
+  .logo {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    animation: logoFloat 3s ease-in-out infinite;
+  }
+  @keyframes logoFloat {
+    0%,100% { transform: translateY(0); }
+    50%     { transform: translateY(-8px); }
+  }
+  .logo-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 46px);
+    gap: 5px;
+  }
+  .logo-cell {
+    width: 46px; height: 46px;
+    background: rgba(255,255,255,.08);
+    border: 2px solid rgba(255,255,255,.25);
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 27px;
+    animation: logoPop .5s backwards;
+  }
+  .logo-cell:nth-child(1) { animation-delay: .1s; }
+  .logo-cell:nth-child(2) { animation-delay: .25s; }
+  .logo-cell:nth-child(3) { animation-delay: .4s; }
+  .logo-cell:nth-child(4) { animation-delay: .55s; }
+  .logo-cell:nth-child(5) { animation-delay: .7s; }
+  @keyframes logoPop {
+    from { transform: scale(0) rotate(-180deg); opacity: 0; }
+    to   { transform: scale(1) rotate(0); opacity: 1; }
+  }
+  .logo h1 {
+    font-size: 52px;
+    letter-spacing: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 4px 20px rgba(255,184,77,.25);
+  }
+  .logo .subtitle { opacity: .7; font-size: 15px; letter-spacing: 5px; text-transform: uppercase; }
+
+  /* ---------- BOTONES ---------- */
+  .btn {
+    min-width: 240px;
+    padding: 14px 32px;
+    font-size: 19px;
+    font-weight: 600;
+    color: #1a1a2e;
+    background: linear-gradient(135deg, var(--accent), #ff9a3d);
+    border: none; border-radius: 12px;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s, filter .15s;
+    box-shadow: 0 6px 18px rgba(255,154,61,.35);
+  }
+  .btn:hover { transform: translateY(-3px) scale(1.03); filter: brightness(1.1); }
+  .btn:active { transform: scale(.96); }
+  .btn.secondary {
+    background: rgba(255,255,255,.1);
+    color: #fff;
+    box-shadow: none;
+    border: 2px solid rgba(255,255,255,.25);
+  }
+  .btn.small { min-width: 0; padding: 9px 20px; font-size: 15px; }
+
+  /* ---------- PANELES ---------- */
+  .panel {
+    background: rgba(0,0,0,.35);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 18px;
+    padding: 24px 30px;
+    max-width: 680px;
+    width: 100%;
+    backdrop-filter: blur(6px);
+  }
+  .panel h2 { margin-bottom: 14px; font-size: 24px; color: var(--accent); text-align: center; }
+  .panel h3 { margin: 16px 0 8px; font-size: 16px; opacity: .85; }
+
+  /* ---------- OPCIONES VOLUMEN ---------- */
+  .slider-row {
+    display: flex; align-items: center; gap: 14px;
+    margin: 14px 0;
+  }
+  .slider-row label { width: 150px; font-size: 16px; }
+  .slider-row input[type=range] { flex: 1; accent-color: var(--accent); height: 6px; cursor: pointer; }
+  .slider-row .val { width: 48px; text-align: right; font-variant-numeric: tabular-nums; opacity: .8; }
+
+  /* ---------- SELECTORES (fichas, escenarios, música) ---------- */
+  .choice-grid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .choice {
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 2px solid rgba(255,255,255,.18);
+    background: rgba(255,255,255,.06);
+    cursor: pointer;
+    font-size: 15px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    min-width: 86px;
+    transition: transform .15s, border-color .15s, background .15s;
+  }
+  .choice .icon { font-size: 32px; line-height: 1; }
+  .choice:hover { transform: translateY(-3px); background: rgba(255,255,255,.12); }
+  .choice.selected {
+    border-color: var(--accent);
+    background: rgba(255,184,77,.18);
+    box-shadow: 0 0 14px rgba(255,184,77,.35);
+  }
+  .choice .scenario-preview {
+    width: 64px; height: 42px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,.3);
+  }
+
+  /* ---------- JUEGO ---------- */
+  #screen-game { justify-content: flex-start; padding-top: 12px; gap: 10px; }
+  .hud {
+    display: flex; align-items: center; justify-content: space-between;
+    width: min(96vw, 640px);
+    gap: 10px;
+  }
+  .hud .player-tag {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(0,0,0,.4);
+    padding: 7px 14px; border-radius: 12px;
+    font-size: 15px; font-weight: 600;
+    border: 2px solid transparent;
+    transition: border-color .3s, box-shadow .3s;
+  }
+  .hud .player-tag .pc { font-size: 22px; }
+  .hud .player-tag.turn {
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(255,184,77,.5);
+  }
+  .hud .center { text-align: center; }
+  .round-info { font-size: 14px; opacity: .85; background: rgba(0,0,0,.4); padding: 4px 14px; border-radius: 10px; }
+  .score { font-size: 20px; font-weight: 700; margin-top: 2px; }
+
+  /* Temporizador */
+  .timer-wrap {
+    width: min(96vw, 640px);
+    height: 14px;
+    background: rgba(0,0,0,.45);
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,.15);
+  }
+  #timerBar {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #5bd75b, #c9e24d);
+    transition: width .1s linear, background .3s;
+  }
+  #timerBar.danger { background: linear-gradient(90deg, #ff4d4d, #ff9a3d); }
+
+  /* Tablero */
+  #boardWrap {
+    padding: 12px;
+    border-radius: 16px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.5);
+    position: relative;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    grid-template-rows: repeat(9, 1fr);
+    gap: 3px;
+    width: min(92vw, 70vh, 560px);
+    aspect-ratio: 1;
+  }
+  .cell {
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: clamp(14px, 3.4vmin, 30px);
+    position: relative;
+    min-width: 0; min-height: 0;
+    overflow: hidden;
+    transition: filter .12s, transform .12s;
+  }
+  .cell:hover:not(.filled) { filter: brightness(1.25); transform: scale(1.06); }
+  .cell.filled { cursor: default; }
+  .cell .piece {
+    line-height: 1;
+    animation: placePiece .45s cubic-bezier(.25, 1.6, .45, 1) backwards;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,.45));
+  }
+  @keyframes placePiece {
+    0%   { transform: scale(0) rotate(-120deg) translateY(-26px); opacity: 0; }
+    60%  { transform: scale(1.25) rotate(10deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0); }
+  }
+  .cell.win-cell { animation: winPulse .6s ease-in-out infinite alternate; z-index: 2; }
+  @keyframes winPulse {
+    from { box-shadow: 0 0 4px 1px gold; transform: scale(1); }
+    to   { box-shadow: 0 0 16px 5px gold; transform: scale(1.1); }
+  }
+
+  /* ---------- ESCENARIOS ---------- */
+  .scn-agua   { background: linear-gradient(180deg, #0a3d62, #1e6091, #168aad); }
+  .scn-agua .cell { background: rgba(120, 210, 255, .22); border: 1px solid rgba(180,230,255,.25); }
+  .scn-agua #boardWrap { animation: waterShimmer 5s ease-in-out infinite; }
+  @keyframes waterShimmer {
+    0%,100% { box-shadow: 0 10px 40px rgba(22,138,173,.6); }
+    50%     { box-shadow: 0 10px 60px rgba(118,200,235,.8); }
+  }
+
+  .scn-playa  { background: linear-gradient(180deg, #4dc3ff 0%, #8ad9f5 42%, #f5deb3 46%, #eccf9d 100%); }
+  .scn-playa .cell { background: rgba(244, 214, 160, .75); border: 1px solid rgba(190,150,90,.45); }
+  .scn-playa #boardWrap { background: rgba(255, 240, 210, .25); }
+
+  .scn-cesped { background: linear-gradient(180deg, #87ceeb 0%, #a7e07e 35%, #4a8f29 100%); }
+  .scn-cesped .cell { background: rgba(80, 160, 60, .8); border: 1px solid rgba(40,100,30,.5); }
+  .scn-cesped #boardWrap { background: rgba(30, 80, 25, .3); }
+
+  .scn-mesa   { background: repeating-linear-gradient(90deg, #5a3a22 0 34px, #6b4830 34px 68px), linear-gradient(#4a2f1b, #4a2f1b); }
+  .scn-mesa .cell { background: rgba(230, 200, 160, .85); border: 1px solid rgba(90,58,34,.6); }
+  .scn-mesa #boardWrap { background: rgba(40, 24, 12, .45); }
+
+  .scn-blanco { background: linear-gradient(135deg, #e8e8ef, #cfd4e0); }
+  .scn-blanco .cell { background: #fdfdfd; border: 1px solid #b8bdc9; }
+  .scn-blanco #boardWrap { background: rgba(120,130,150,.25); }
+  .scn-blanco .hud .player-tag, .scn-blanco .round-info { color: #fff; }
+
+  .scn-ajedrez { background: linear-gradient(135deg, #3a2a1a, #241709); }
+  .scn-ajedrez .cell.dark  { background: #8a5a2b; border: 1px solid #5f3d1a; }
+  .scn-ajedrez .cell.light { background: #f0d9b5; border: 1px solid #c9b088; }
+  .scn-ajedrez #boardWrap { background: #1d1206; }
+
+  /* ---------- EFECTOS DE FONDO ---------- */
+  #bgFx {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+  .fx { position: absolute; will-change: transform, opacity; }
+
+  /* burbuja que sube (agua) */
+  .fx-bubble {
+    bottom: -6vh;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.75), rgba(180,230,255,.18) 60%);
+    border: 1px solid rgba(220,245,255,.4);
+    animation: fxRise linear infinite;
+  }
+  @keyframes fxRise {
+    0%   { transform: translateY(0) translateX(0); opacity: 0; }
+    8%   { opacity: .85; }
+    50%  { transform: translateY(-58vh) translateX(3vw); }
+    92%  { opacity: .6; }
+    100% { transform: translateY(-115vh) translateX(-2vw); opacity: 0; }
+  }
+
+  /* cruza la pantalla de izquierda a derecha (peces, nubes, gaviotas) */
+  .fx-cross {
+    left: -12vw;
+    animation: fxCross linear infinite;
+  }
+  @keyframes fxCross {
+    from { transform: translateX(0); }
+    to   { transform: translateX(130vw); }
+  }
+
+  /* flota en el sitio con balanceo */
+  .fx-float { animation: fxFloat ease-in-out infinite; }
+  @keyframes fxFloat {
+    0%,100% { transform: translateY(0) rotate(-5deg); }
+    50%     { transform: translateY(-22px) rotate(5deg); }
+  }
+
+  /* se mece (flores, plantas) */
+  .fx-sway { transform-origin: bottom center; animation: fxSway ease-in-out infinite; }
+  @keyframes fxSway {
+    0%,100% { transform: rotate(-9deg); }
+    50%     { transform: rotate(9deg); }
+  }
+
+  /* parpadeo (motas de polvo, destellos) */
+  .fx-twinkle {
+    border-radius: 50%;
+    animation: fxTwinkle ease-in-out infinite;
+  }
+  @keyframes fxTwinkle {
+    0%,100% { opacity: .08; transform: scale(.7); }
+    50%     { opacity: .9; transform: scale(1.15); }
+  }
+
+  /* sol pulsante */
+  .fx-sun { animation: fxSun 4s ease-in-out infinite; }
+  @keyframes fxSun {
+    0%,100% { transform: scale(1); filter: drop-shadow(0 0 18px rgba(255,220,100,.7)); }
+    50%     { transform: scale(1.12); filter: drop-shadow(0 0 42px rgba(255,220,100,.95)); }
+  }
+
+  /* elemento que sube lentamente girando (figuras, piezas) */
+  .fx-riseSpin {
+    bottom: -10vh;
+    animation: fxRiseSpin linear infinite;
+  }
+  @keyframes fxRiseSpin {
+    0%   { transform: translateY(0) rotate(0deg); opacity: 0; }
+    10%  { opacity: .5; }
+    90%  { opacity: .4; }
+    100% { transform: translateY(-120vh) rotate(360deg); opacity: 0; }
+  }
+
+  /* ---------- OVERLAY DE RESULTADOS ---------- */
+  #overlay {
+    position: absolute; inset: 0;
+    background: rgba(0,0,0,.72);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 10;
+    animation: fadeIn .3s;
+  }
+  #overlay.active { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  #overlay .box {
+    background: linear-gradient(145deg, #222a44, #161c30);
+    border: 2px solid var(--accent);
+    border-radius: 20px;
+    padding: 36px 48px;
+    text-align: center;
+    animation: boxIn .45s cubic-bezier(.25, 1.5, .45, 1);
+    max-width: 90vw;
+  }
+  @keyframes boxIn { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #overlay .big { font-size: 40px; margin-bottom: 8px; }
+  #overlay .msg { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  #overlay .sub { opacity: .8; margin-bottom: 20px; font-size: 15px; }
+
+  .setup-nav { display: flex; gap: 12px; margin-top: 6px; }
+
+  footer-note, .hint { font-size: 13px; opacity: .55; text-align: center; }
+
+  /* ---------- MÓVIL (vertical) ---------- */
+  @media (max-width: 480px) {
+    .screen { padding: 10px; gap: 14px; }
+    #screen-game { gap: 8px; padding-top: 8px; }
+
+    .logo-grid { grid-template-columns: repeat(5, 38px); gap: 4px; }
+    .logo-cell { width: 38px; height: 38px; font-size: 21px; border-radius: 8px; }
+    .logo h1 { font-size: 38px; }
+    .logo .subtitle { font-size: 12px; letter-spacing: 4px; }
+
+    .btn { min-width: 210px; padding: 12px 24px; font-size: 17px; }
+    .panel { padding: 16px 12px; }
+    .choice { min-width: 72px; padding: 8px 10px; font-size: 13px; }
+    .choice .icon { font-size: 26px; }
+    .choice .scenario-preview { width: 54px; height: 36px; }
+
+    .hud, .timer-wrap { width: calc(100vw - 20px); }
+    .hud .player-tag { padding: 5px 9px; font-size: 13px; gap: 5px; }
+    .hud .player-tag .pc { font-size: 18px; }
+    .round-info { font-size: 12px; padding: 3px 10px; }
+    .score { font-size: 17px; }
+
+    #boardWrap { padding: 6px; border-radius: 12px; }
+    #board {
+      gap: 2px;
+      width: min(100vw - 34px, 62vh);
+    }
+    .cell { border-radius: 4px; font-size: clamp(16px, 5.6vmin, 28px); }
+
+    #overlay .box { padding: 24px 22px; }
+    #overlay .big { font-size: 32px; }
+    #overlay .msg { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="bgFx"></div>
+
+<!-- ============ MENÚ PRINCIPAL ============ -->
+<div class="screen active" id="screen-menu">
+  <div class="logo">
+    <div class="logo-grid">
+      <div class="logo-cell">⭕</div>
+      <div class="logo-cell">⭕</div>
+      <div class="logo-cell">⭕</div>
+      <div class="logo-cell">⭕</div>
+      <div class="logo-cell">⭕</div>
+    </div>
+    <h1>5 EN LÍNEA</h1>
+    <div class="subtitle">Cinco y ganas</div>
+  </div>
+  <button class="btn" id="btnStart">▶ &nbsp;Comenzar</button>
+  <button class="btn secondary" id="btnOptions">⚙ &nbsp;Opciones</button>
+  <div class="hint">Consigue 5 fichas en línea en el tablero de 9×9.<br>Gana 2 de 3 rondas para llevarte la partida.</div>
+</div>
+
+<!-- ============ OPCIONES ============ -->
+<div class="screen" id="screen-options">
+  <div class="panel">
+    <h2>⚙ Opciones</h2>
+    <div class="slider-row">
+      <label>🔊 Sonido</label>
+      <input type="range" id="volSfx" min="0" max="100" value="80">
+      <span class="val" id="volSfxVal">80%</span>
+    </div>
+    <div class="slider-row">
+      <label>🎵 Música</label>
+      <input type="range" id="volMusic" min="0" max="100" value="50">
+      <span class="val" id="volMusicVal">50%</span>
+    </div>
+  </div>
+  <button class="btn secondary" id="btnOptionsBack">← Volver</button>
+</div>
+
+<!-- ============ PREPARACIÓN DE PARTIDA ============ -->
+<div class="screen" id="screen-setup">
+  <div class="panel">
+    <h2>🎮 Prepara tu partida</h2>
+
+    <h3>Elige tu ficha</h3>
+    <div class="choice-grid" id="pieceChoices"></div>
+
+    <h3>Elige el escenario</h3>
+    <div class="choice-grid" id="scenarioChoices"></div>
+
+    <h3>Música de ambiente</h3>
+    <div class="choice-grid" id="musicChoices"></div>
+  </div>
+  <div class="setup-nav">
+    <button class="btn secondary small" id="btnSetupBack">← Volver</button>
+    <button class="btn" id="btnPlay">¡Jugar! 🎲</button>
+  </div>
+</div>
+
+<!-- ============ JUEGO ============ -->
+<div class="screen" id="screen-game">
+  <div class="hud">
+    <div class="player-tag" id="tagPlayer"><span class="pc" id="hudPlayerPiece">❌</span> Tú</div>
+    <div class="center">
+      <div class="round-info" id="roundInfo">Ronda 1 de 3</div>
+      <div class="score" id="scoreInfo">0 — 0</div>
+    </div>
+    <div class="player-tag" id="tagAI"><span class="pc" id="hudAIPiece">⭕</span> Máquina</div>
+  </div>
+  <div class="timer-wrap"><div id="timerBar"></div></div>
+  <div id="boardWrap"><div id="board"></div></div>
+  <button class="btn secondary small" id="btnQuit">✖ Abandonar partida</button>
+
+  <div id="overlay">
+    <div class="box">
+      <div class="big" id="ovEmoji">🏆</div>
+      <div class="msg" id="ovMsg"></div>
+      <div class="sub" id="ovSub"></div>
+      <button class="btn" id="ovBtn">Continuar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ==================== CONFIGURACIÓN ==================== */
+const SIZE = 9, WIN_LEN = 5, TURN_SECONDS = 10, ROUNDS_TO_WIN = 2, MAX_ROUNDS = 3;
+
+const PIECES = [
+  { id: 'x',        icon: '❌', name: 'Equis' },
+  { id: 'square',   icon: '🟦', name: 'Cuadrado' },
+  { id: 'circle',   icon: '⭕', name: 'Círculo' },
+  { id: 'triangle', icon: '🔺', name: 'Triángulo' },
+  { id: 'paw',      icon: '🐾', name: 'Patita' },
+  { id: 'dog',      icon: '🐶', name: 'Perro' },
+  { id: 'fish',     icon: '🐟', name: 'Pez' },
+  { id: 'star',     icon: '⭐', name: 'Estrella' },
+  { id: 'heart',    icon: '❤️', name: 'Corazón' },
+];
+
+const SCENARIOS = [
+  { id: 'agua',    name: 'Sobre el agua', cls: 'scn-agua',    prev: 'linear-gradient(180deg,#0a3d62,#168aad)' },
+  { id: 'playa',   name: 'La playa',      cls: 'scn-playa',   prev: 'linear-gradient(180deg,#4dc3ff 40%,#f5deb3 45%)' },
+  { id: 'cesped',  name: 'El césped',     cls: 'scn-cesped',  prev: 'linear-gradient(180deg,#87ceeb 30%,#4a8f29 70%)' },
+  { id: 'mesa',    name: 'Una mesa',      cls: 'scn-mesa',    prev: 'repeating-linear-gradient(90deg,#5a3a22 0 8px,#6b4830 8px 16px)' },
+  { id: 'blanco',  name: 'Tablero blanco',cls: 'scn-blanco',  prev: 'linear-gradient(135deg,#e8e8ef,#cfd4e0)' },
+  { id: 'ajedrez', name: 'Estilo ajedrez',cls: 'scn-ajedrez', prev: 'conic-gradient(#f0d9b5 25%,#8a5a2b 0 50%,#f0d9b5 0 75%,#8a5a2b 0)' },
+];
+
+const MUSIC_TRACKS = [
+  { id: 'calm',    icon: '🌊', name: 'Relajante' },
+  { id: 'happy',   icon: '🎈', name: 'Alegre' },
+  { id: 'mystery', icon: '🌙', name: 'Misteriosa' },
+  { id: 'none',    icon: '🔇', name: 'Sin música' },
+];
+
+/* ==================== ESTADO ==================== */
+const state = {
+  playerPiece: PIECES[0],
+  aiPiece: PIECES[2],
+  scenario: SCENARIOS[5],
+  music: MUSIC_TRACKS[0],
+  board: [],            // 0 vacío, 1 jugador, 2 IA
+  turn: 1,              // 1 jugador, 2 IA
+  round: 1,
+  scoreP: 0,
+  scoreAI: 0,
+  playing: false,
+  timerId: null,
+  timeLeft: TURN_SECONDS,
+  aiThinking: false,
+};
+
+/* ==================== AUDIO (Web Audio API) ==================== */
+let actx = null, sfxGain = null, musicGain = null;
+let musicTimer = null, musicStep = 0;
+
+function ensureAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  sfxGain = actx.createGain();
+  musicGain = actx.createGain();
+  sfxGain.connect(actx.destination);
+  musicGain.connect(actx.destination);
+  applyVolumes();
+}
+function applyVolumes() {
+  if (!actx) return;
+  sfxGain.gain.value = document.getElementById('volSfx').value / 100;
+  musicGain.gain.value = (document.getElementById('volMusic').value / 100) * 0.4;
+}
+
+function tone(freq, dur, type = 'sine', gainV = 0.5, dest = null, when = 0) {
+  if (!actx) return;
+  const t = actx.currentTime + when;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gainV, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(dest || sfxGain);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+
+const SFX = {
+  click()   { tone(650, .08, 'triangle', .35); },
+  place()   { tone(320 + Math.random() * 120, .18, 'sine', .5); tone(640, .1, 'triangle', .2, null, .03); },
+  placeAI() { tone(230 + Math.random() * 80, .18, 'sine', .45); },
+  tick()    { tone(900, .06, 'square', .18); },
+  roundWin(){ [523, 659, 784, 1046].forEach((f, i) => tone(f, .25, 'triangle', .4, null, i * .12)); },
+  roundLose(){ [392, 330, 262].forEach((f, i) => tone(f, .3, 'sawtooth', .22, null, i * .16)); },
+  gameWin() { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone(f, .3, 'triangle', .4, null, i * .13)); },
+  draw()    { tone(440, .3, 'sine', .3); tone(440, .3, 'sine', .3, null, .35); },
+};
+
+/* Secuenciador de música simple */
+const MUSIC_DATA = {
+  calm: {
+    bpm: 60, type: 'sine', gain: .5,
+    notes: [262, 0, 330, 0, 392, 0, 330, 0, 294, 0, 349, 0, 440, 0, 349, 0],
+    bass:  [131, 0, 0, 0, 98, 0, 0, 0, 110, 0, 0, 0, 98, 0, 0, 0],
+  },
+  happy: {
+    bpm: 132, type: 'triangle', gain: .45,
+    notes: [523, 587, 659, 784, 659, 587, 523, 659, 587, 659, 698, 880, 698, 659, 587, 523],
+    bass:  [131, 0, 196, 0, 165, 0, 196, 0, 147, 0, 220, 0, 196, 0, 165, 0],
+  },
+  mystery: {
+    bpm: 84, type: 'sine', gain: .45,
+    notes: [220, 0, 262, 247, 0, 220, 0, 330, 0, 311, 262, 0, 247, 0, 220, 0],
+    bass:  [110, 0, 0, 0, 104, 0, 0, 0, 98, 0, 0, 0, 110, 0, 0, 0],
+  },
+};
+
+function startMusic() {
+  stopMusic();
+  if (!actx || state.music.id === 'none') return;
+  const data = MUSIC_DATA[state.music.id];
+  const stepDur = 60 / data.bpm / 2; // corcheas
+  musicStep = 0;
+  musicTimer = setInterval(() => {
+    const i = musicStep % data.notes.length;
+    if (data.notes[i]) tone(data.notes[i], stepDur * 1.8, data.type, data.gain, musicGain);
+    if (data.bass[i])  tone(data.bass[i], stepDur * 3.5, 'sine', .5, musicGain);
+    musicStep++;
+  }, stepDur * 1000);
+}
+function stopMusic() {
+  if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+}
+
+/* ==================== EFECTOS DE FONDO POR ESCENARIO ==================== */
+const bgFx = document.getElementById('bgFx');
+
+function rnd(a, b) { return a + Math.random() * (b - a); }
+
+function addFx(html, cls, style) {
+  const s = document.createElement('span');
+  s.className = 'fx ' + cls;
+  s.innerHTML = html;
+  Object.assign(s.style, style);
+  bgFx.appendChild(s);
+  return s;
+}
+
+function clearFx() { bgFx.innerHTML = ''; }
+
+const FX_BUILDERS = {
+  agua() {
+    for (let i = 0; i < 18; i++) {
+      const size = rnd(6, 22);
+      addFx('', 'fx-bubble', {
+        left: rnd(0, 98) + 'vw', width: size + 'px', height: size + 'px',
+        animationDuration: rnd(7, 16) + 's', animationDelay: rnd(0, 12) + 's',
+      });
+    }
+    for (let i = 0; i < 5; i++) {
+      addFx('<span style="display:inline-block;transform:scaleX(-1)">' + (Math.random() < .3 ? '🐠' : '🐟') + '</span>', 'fx-cross', {
+        top: rnd(6, 86) + 'vh', fontSize: rnd(18, 36) + 'px', opacity: .8,
+        animationDuration: rnd(16, 30) + 's', animationDelay: rnd(0, 14) + 's',
+      });
+    }
+    addFx('🪸', 'fx-sway', { bottom: '-6px', left: '4vw', fontSize: '42px', animationDuration: '5s', opacity: .85 });
+    addFx('🌿', 'fx-sway', { bottom: '-6px', right: '6vw', fontSize: '38px', animationDuration: '4s', opacity: .8 });
+  },
+  playa() {
+    addFx('☀️', 'fx-sun', { top: '5vh', right: '7vw', fontSize: '58px' });
+    for (let i = 0; i < 4; i++) {
+      addFx('☁️', 'fx-cross', {
+        top: rnd(3, 25) + 'vh', fontSize: rnd(30, 55) + 'px', opacity: .85,
+        animationDuration: rnd(35, 60) + 's', animationDelay: rnd(0, 25) + 's',
+      });
+    }
+    for (let i = 0; i < 2; i++) {
+      addFx('<span style="display:inline-block;transform:scaleX(-1)">🕊️</span>', 'fx-cross', {
+        top: rnd(8, 22) + 'vh', fontSize: rnd(16, 24) + 'px', opacity: .9,
+        animationDuration: rnd(18, 26) + 's', animationDelay: rnd(0, 10) + 's',
+      });
+    }
+    for (let i = 0; i < 6; i++) {
+      addFx('🌊', 'fx-float', {
+        bottom: rnd(-2, 4) + 'vh', left: (i * 17 + rnd(-3, 3)) + 'vw', fontSize: rnd(26, 40) + 'px',
+        animationDuration: rnd(3, 5) + 's', animationDelay: rnd(0, 2) + 's', opacity: .9,
+      });
+    }
+    addFx('🌴', 'fx-sway', { bottom: '2vh', left: '2vw', fontSize: '64px', animationDuration: '6s' });
+    addFx('🏖️', 'fx-float', { bottom: '3vh', right: '3vw', fontSize: '44px', animationDuration: '7s', opacity: .9 });
+  },
+  cesped() {
+    for (let i = 0; i < 4; i++) {
+      addFx('☁️', 'fx-cross', {
+        top: rnd(2, 18) + 'vh', fontSize: rnd(32, 56) + 'px', opacity: .9,
+        animationDuration: rnd(38, 65) + 's', animationDelay: rnd(0, 28) + 's',
+      });
+    }
+    for (let i = 0; i < 3; i++) {
+      addFx('🦋', 'fx-cross', {
+        top: rnd(25, 65) + 'vh', fontSize: rnd(18, 28) + 'px',
+        animationDuration: rnd(20, 32) + 's', animationDelay: rnd(0, 15) + 's',
+      });
+    }
+    const flowers = ['🌼', '🌷', '🌻', '🌺'];
+    for (let i = 0; i < 7; i++) {
+      addFx(flowers[i % flowers.length], 'fx-sway', {
+        bottom: rnd(-1, 2) + 'vh', left: (i * 14 + rnd(0, 6)) + 'vw', fontSize: rnd(24, 38) + 'px',
+        animationDuration: rnd(3, 5.5) + 's', animationDelay: rnd(0, 2) + 's',
+      });
+    }
+    addFx('🐝', 'fx-cross', { top: '70vh', fontSize: '20px', animationDuration: '14s', animationDelay: '4s' });
+  },
+  mesa() {
+    for (let i = 0; i < 14; i++) {
+      const size = rnd(3, 7);
+      addFx('', 'fx-twinkle', {
+        top: rnd(5, 90) + 'vh', left: rnd(2, 96) + 'vw',
+        width: size + 'px', height: size + 'px',
+        background: 'radial-gradient(circle, rgba(255,225,160,.95), rgba(255,210,130,0))',
+        animationDuration: rnd(2.5, 6) + 's', animationDelay: rnd(0, 4) + 's',
+      });
+    }
+    addFx('☕', 'fx-float', { bottom: '5vh', left: '5vw', fontSize: '46px', animationDuration: '5s' });
+    addFx('💨', 'fx-riseSpin', { left: '6.5vw', bottom: '12vh', fontSize: '22px', animationDuration: '7s', opacity: .5 });
+    addFx('🕯️', 'fx-float', { bottom: '6vh', right: '5vw', fontSize: '40px', animationDuration: '6s' });
+    addFx('📖', 'fx-float', { top: '8vh', left: '4vw', fontSize: '36px', animationDuration: '8s', opacity: .85 });
+  },
+  blanco() {
+    const shapes = [
+      ['✕', '#e07a9a'], ['◯', '#6ab7e0'], ['□', '#8fd18f'], ['△', '#e0b56a'], ['✦', '#b39ae0'],
+    ];
+    for (let i = 0; i < 12; i++) {
+      const [ch, color] = shapes[i % shapes.length];
+      addFx(ch, 'fx-riseSpin', {
+        left: rnd(2, 95) + 'vw', fontSize: rnd(18, 42) + 'px', color,
+        fontWeight: '700',
+        animationDuration: rnd(12, 24) + 's', animationDelay: rnd(0, 16) + 's',
+      });
+    }
+  },
+  ajedrez() {
+    const pieces = ['♘', '♖', '♕', '♔', '♗', '♙'];
+    for (let i = 0; i < 10; i++) {
+      addFx(pieces[i % pieces.length], 'fx-riseSpin', {
+        left: rnd(2, 95) + 'vw', fontSize: rnd(22, 48) + 'px',
+        color: i % 2 === 0 ? 'rgba(240,217,181,.55)' : 'rgba(255,200,120,.4)',
+        textShadow: '0 0 12px rgba(255,210,140,.5)',
+        animationDuration: rnd(14, 26) + 's', animationDelay: rnd(0, 18) + 's',
+      });
+    }
+    for (let i = 0; i < 8; i++) {
+      const size = rnd(3, 6);
+      addFx('', 'fx-twinkle', {
+        top: rnd(5, 90) + 'vh', left: rnd(2, 96) + 'vw',
+        width: size + 'px', height: size + 'px',
+        background: 'radial-gradient(circle, rgba(255,230,170,.9), rgba(255,230,170,0))',
+        animationDuration: rnd(3, 6) + 's', animationDelay: rnd(0, 4) + 's',
+      });
+    }
+  },
+};
+
+function spawnFx(scenarioId) {
+  clearFx();
+  if (FX_BUILDERS[scenarioId]) FX_BUILDERS[scenarioId]();
+}
+
+function applyScenario(scn) {
+  document.body.className = scn.cls;
+  spawnFx(scn.id);
+}
+
+function resetBackground() {
+  document.body.className = '';
+  clearFx();
+}
+
+/* ==================== NAVEGACIÓN DE PANTALLAS ==================== */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ==================== UI: SELECTORES ==================== */
+function buildChoices(containerId, items, renderFn, onSelect, selectedId) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = '';
+  items.forEach(item => {
+    const d = document.createElement('div');
+    d.className = 'choice' + (item.id === selectedId ? ' selected' : '');
+    d.innerHTML = renderFn(item);
+    d.onclick = () => {
+      ensureAudio(); SFX.click();
+      c.querySelectorAll('.choice').forEach(x => x.classList.remove('selected'));
+      d.classList.add('selected');
+      onSelect(item);
+    };
+    c.appendChild(d);
+  });
+}
+
+function buildSetupScreen() {
+  buildChoices('pieceChoices', PIECES,
+    p => `<span class="icon">${p.icon}</span><span>${p.name}</span>`,
+    p => { state.playerPiece = p; },
+    state.playerPiece.id);
+
+  buildChoices('scenarioChoices', SCENARIOS,
+    s => `<div class="scenario-preview" style="background:${s.prev}"></div><span>${s.name}</span>`,
+    s => { state.scenario = s; applyScenario(s); },
+    state.scenario.id);
+
+  buildChoices('musicChoices', MUSIC_TRACKS,
+    m => `<span class="icon">${m.icon}</span><span>${m.name}</span>`,
+    m => { state.music = m; if (state.music.id !== 'none') { startMusic(); } else stopMusic(); },
+    state.music.id);
+}
+
+/* ==================== TABLERO ==================== */
+const boardEl = document.getElementById('board');
+
+function buildBoard() {
+  boardEl.innerHTML = '';
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+      cell.dataset.r = r; cell.dataset.c = c;
+      cell.onclick = () => onCellClick(r, c);
+      boardEl.appendChild(cell);
+    }
+  }
+}
+function cellEl(r, c) { return boardEl.children[r * SIZE + c]; }
+
+function resetRound() {
+  state.board = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+  state.aiThinking = false;
+  buildBoard();
+  // Alterna quién inicia cada ronda
+  state.turn = (state.round % 2 === 1) ? 1 : 2;
+  state.playing = true;
+  updateHUD();
+  startTurnTimer();
+  if (state.turn === 2) scheduleAI();
+}
+
+function updateHUD() {
+  document.getElementById('roundInfo').textContent = `Ronda ${state.round} de ${MAX_ROUNDS}`;
+  document.getElementById('scoreInfo').textContent = `${state.scoreP} — ${state.scoreAI}`;
+  document.getElementById('hudPlayerPiece').textContent = state.playerPiece.icon;
+  document.getElementById('hudAIPiece').textContent = state.aiPiece.icon;
+  document.getElementById('tagPlayer').classList.toggle('turn', state.turn === 1 && state.playing);
+  document.getElementById('tagAI').classList.toggle('turn', state.turn === 2 && state.playing);
+}
+
+/* ==================== TEMPORIZADOR ==================== */
+const timerBar = document.getElementById('timerBar');
+
+function startTurnTimer() {
+  stopTurnTimer();
+  state.timeLeft = TURN_SECONDS;
+  timerBar.style.width = '100%';
+  timerBar.classList.remove('danger');
+  const start = performance.now();
+  state.timerId = setInterval(() => {
+    const elapsed = (performance.now() - start) / 1000;
+    state.timeLeft = Math.max(0, TURN_SECONDS - elapsed);
+    const pct = (state.timeLeft / TURN_SECONDS) * 100;
+    timerBar.style.width = pct + '%';
+    if (pct < 30) timerBar.classList.add('danger');
+    // tick en los últimos 3 segundos (una vez por segundo)
+    if (state.timeLeft <= 3 && state.timeLeft > 0) {
+      const frac = state.timeLeft % 1;
+      if (frac > 0.9) SFX.tick();
+    }
+    if (state.timeLeft <= 0) {
+      stopTurnTimer();
+      onTimeOut();
+    }
+  }, 100);
+}
+function stopTurnTimer() {
+  if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
+}
+
+function onTimeOut() {
+  if (!state.playing) return;
+  // Si se agota el tiempo, se juega una casilla aleatoria automáticamente
+  const empties = [];
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++)
+    if (state.board[r][c] === 0) empties.push([r, c]);
+  if (empties.length === 0) { endRound(0); return; }
+  const [r, c] = empties[Math.floor(Math.random() * empties.length)];
+  placePiece(r, c, state.turn);
+}
+
+/* ==================== LÓGICA DE JUEGO ==================== */
+function onCellClick(r, c) {
+  if (!state.playing || state.turn !== 1 || state.aiThinking) return;
+  if (state.board[r][c] !== 0) return;
+  ensureAudio();
+  placePiece(r, c, 1);
+}
+
+function placePiece(r, c, who) {
+  state.board[r][c] = who;
+  const el = cellEl(r, c);
+  el.classList.add('filled');
+  el.innerHTML = `<span class="piece">${who === 1 ? state.playerPiece.icon : state.aiPiece.icon}</span>`;
+  who === 1 ? SFX.place() : SFX.placeAI();
+
+  const winLine = findWin(r, c, who);
+  if (winLine) {
+    stopTurnTimer();
+    state.playing = false;
+    winLine.forEach(([wr, wc]) => cellEl(wr, wc).classList.add('win-cell'));
+    setTimeout(() => endRound(who), 1400);
+    return;
+  }
+  if (isBoardFull()) {
+    stopTurnTimer();
+    state.playing = false;
+    setTimeout(() => endRound(0), 600);
+    return;
+  }
+
+  state.turn = who === 1 ? 2 : 1;
+  updateHUD();
+  startTurnTimer();
+  if (state.turn === 2) scheduleAI();
+}
+
+function isBoardFull() {
+  return state.board.every(row => row.every(v => v !== 0));
+}
+
+const DIRS = [[0,1],[1,0],[1,1],[1,-1]];
+
+function findWin(r, c, who) {
+  for (const [dr, dc] of DIRS) {
+    const line = [[r, c]];
+    for (let s = 1; s < WIN_LEN; s++) {
+      const nr = r + dr * s, nc = c + dc * s;
+      if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE || state.board[nr][nc] !== who) break;
+      line.push([nr, nc]);
+    }
+    for (let s = 1; s < WIN_LEN; s++) {
+      const nr = r - dr * s, nc = c - dc * s;
+      if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE || state.board[nr][nc] !== who) break;
+      line.push([nr, nc]);
+    }
+    if (line.length >= WIN_LEN) return line;
+  }
+  return null;
+}
+
+/* ==================== IA ==================== */
+function scheduleAI() {
+  state.aiThinking = true;
+  const delay = 600 + Math.random() * 1200; // la IA "piensa"
+  setTimeout(() => {
+    if (!state.playing || state.turn !== 2) { state.aiThinking = false; return; }
+    const move = bestAIMove();
+    state.aiThinking = false;
+    if (move) placePiece(move[0], move[1], 2);
+  }, delay);
+}
+
+function countLine(r, c, dr, dc, who) {
+  // cuenta fichas consecutivas y si los extremos están abiertos
+  let count = 1, openEnds = 0;
+  for (const sign of [1, -1]) {
+    let s = 1;
+    while (true) {
+      const nr = r + dr * s * sign, nc = c + dc * s * sign;
+      if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) break;
+      if (state.board[nr][nc] === who) { count++; s++; }
+      else { if (state.board[nr][nc] === 0) openEnds++; break; }
+    }
+  }
+  return { count, openEnds };
+}
+
+function scoreCellFor(r, c, who) {
+  let score = 0;
+  for (const [dr, dc] of DIRS) {
+    const { count, openEnds } = countLine(r, c, dr, dc, who);
+    if (count >= 5) score += 1000000;
+    else if (count === 4) score += openEnds === 2 ? 100000 : 10000;
+    else if (count === 3) score += openEnds === 2 ? 5000 : 500;
+    else if (count === 2) score += openEnds === 2 ? 200 : 40;
+    else score += 10;
+  }
+  return score;
+}
+
+function bestAIMove() {
+  let best = null, bestScore = -1;
+  const candidates = [];
+  // solo casillas cercanas a fichas existentes (o el centro si está vacío)
+  let anyPiece = false;
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+    if (state.board[r][c] !== 0) { anyPiece = true; continue; }
+  }
+  if (!anyPiece) return [Math.floor(SIZE/2) - 1 + Math.floor(Math.random()*2), Math.floor(SIZE/2) - 1 + Math.floor(Math.random()*2)];
+
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+    if (state.board[r][c] !== 0) continue;
+    let near = false;
+    for (let dr = -2; dr <= 2 && !near; dr++) for (let dc = -2; dc <= 2; dc++) {
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && state.board[nr][nc] !== 0) { near = true; break; }
+    }
+    if (near) candidates.push([r, c]);
+  }
+
+  for (const [r, c] of candidates) {
+    const attack = scoreCellFor(r, c, 2);
+    const defense = scoreCellFor(r, c, 1);
+    const score = attack + defense * 0.9 + Math.random() * 15;
+    if (score > bestScore) { bestScore = score; best = [r, c]; }
+  }
+  return best;
+}
+
+/* ==================== RONDAS Y PARTIDA ==================== */
+const overlay = document.getElementById('overlay');
+
+function showOverlay(emoji, msg, sub, btnText, onClick) {
+  document.getElementById('ovEmoji').textContent = emoji;
+  document.getElementById('ovMsg').textContent = msg;
+  document.getElementById('ovSub').textContent = sub;
+  const btn = document.getElementById('ovBtn');
+  btn.textContent = btnText;
+  btn.onclick = () => { SFX.click(); overlay.classList.remove('active'); onClick(); };
+  overlay.classList.add('active');
+}
+
+function endRound(winner) {
+  stopTurnTimer();
+  state.playing = false;
+  if (winner === 1) { state.scoreP++; SFX.roundWin(); }
+  else if (winner === 2) { state.scoreAI++; SFX.roundLose(); }
+  else SFX.draw();
+  updateHUD();
+
+  // ¿Alguien ganó la partida?
+  if (state.scoreP >= ROUNDS_TO_WIN || state.scoreAI >= ROUNDS_TO_WIN ||
+      (state.round >= MAX_ROUNDS && state.scoreP !== state.scoreAI)) {
+    const playerWon = state.scoreP > state.scoreAI;
+    if (playerWon) SFX.gameWin();
+    setTimeout(() => showOverlay(
+      playerWon ? '🏆' : '🤖',
+      playerWon ? '¡GANASTE LA PARTIDA!' : 'La máquina ganó la partida',
+      `Resultado final: ${state.scoreP} — ${state.scoreAI}`,
+      'Volver al menú',
+      () => { stopMusic(); resetBackground(); showScreen('screen-menu'); resetGame(); }
+    ), 500);
+    return;
+  }
+
+  // ¿Empate total tras las rondas? ronda extra
+  const isExtra = state.round >= MAX_ROUNDS;
+  state.round++;
+
+  const title = winner === 1 ? '¡Ganaste la ronda!' :
+                winner === 2 ? 'La máquina ganó la ronda' : 'Ronda empatada';
+  const emoji = winner === 1 ? '🎉' : winner === 2 ? '🤖' : '🤝';
+  showOverlay(emoji, title,
+    `Marcador: ${state.scoreP} — ${state.scoreAI}` + (isExtra ? ' · ¡Ronda de desempate!' : ''),
+    'Siguiente ronda ▶',
+    () => resetRound());
+}
+
+function resetGame() {
+  state.round = 1;
+  state.scoreP = 0;
+  state.scoreAI = 0;
+  state.playing = false;
+  stopTurnTimer();
+}
+
+function startGame() {
+  // elige ficha de la IA distinta a la del jugador
+  const others = PIECES.filter(p => p.id !== state.playerPiece.id);
+  state.aiPiece = others[Math.floor(Math.random() * others.length)];
+  resetGame();
+  applyScenario(state.scenario);
+  showScreen('screen-game');
+  startMusic();
+  resetRound();
+}
+
+/* ==================== EVENTOS ==================== */
+document.getElementById('btnStart').onclick = () => {
+  ensureAudio(); SFX.click();
+  buildSetupScreen();
+  applyScenario(state.scenario);
+  showScreen('screen-setup');
+};
+document.getElementById('btnOptions').onclick = () => {
+  ensureAudio(); SFX.click();
+  showScreen('screen-options');
+};
+document.getElementById('btnOptionsBack').onclick = () => {
+  SFX.click(); showScreen('screen-menu');
+};
+document.getElementById('btnSetupBack').onclick = () => {
+  SFX.click(); stopMusic(); resetBackground(); showScreen('screen-menu');
+};
+document.getElementById('btnPlay').onclick = () => {
+  ensureAudio(); SFX.click();
+  startGame();
+};
+document.getElementById('btnQuit').onclick = () => {
+  SFX.click(); stopMusic(); stopTurnTimer();
+  state.playing = false;
+  overlay.classList.remove('active');
+  resetBackground();
+  showScreen('screen-menu');
+  resetGame();
+};
+
+['volSfx', 'volMusic'].forEach(id => {
+  const input = document.getElementById(id);
+  input.oninput = () => {
+    document.getElementById(id + 'Val').textContent = input.value + '%';
+    ensureAudio(); applyVolumes();
+    if (id === 'volSfx') SFX.click();
+  };
+});
+</script>
+</body>
+</html>
