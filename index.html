@@ -249,11 +249,6 @@
   .scn-mesa .cell { background: rgba(230, 200, 160, .85); border: 1px solid rgba(90,58,34,.6); }
   .scn-mesa #boardWrap { background: rgba(40, 24, 12, .45); }
 
-  .scn-blanco { background: linear-gradient(135deg, #e8e8ef, #cfd4e0); }
-  .scn-blanco .cell { background: #fdfdfd; border: 1px solid #b8bdc9; }
-  .scn-blanco #boardWrap { background: rgba(120,130,150,.25); }
-  .scn-blanco .hud .player-tag, .scn-blanco .round-info { color: #fff; }
-
   .scn-ajedrez { background: linear-gradient(135deg, #3a2a1a, #241709); }
   .scn-ajedrez .cell.dark  { background: #8a5a2b; border: 1px solid #5f3d1a; }
   .scn-ajedrez .cell.light { background: #f0d9b5; border: 1px solid #c9b088; }
@@ -364,6 +359,9 @@
 
   .setup-nav { display: flex; gap: 12px; margin-top: 6px; }
 
+  .search-spin { display: inline-block; animation: spin 1.1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
   footer-note, .hint { font-size: 13px; opacity: .55; text-align: center; }
 
   /* ---------- MÓVIL (vertical) ---------- */
@@ -419,6 +417,7 @@
     <div class="subtitle">Cinco y ganas</div>
   </div>
   <button class="btn" id="btnStart">▶ &nbsp;Comenzar</button>
+  <button class="btn" id="btnOnline" style="background:linear-gradient(135deg,#4dd2ff,#3d8bff);box-shadow:0 6px 18px rgba(77,160,255,.35)">🌐 &nbsp;Jugar en línea</button>
   <button class="btn secondary" id="btnOptions">⚙ &nbsp;Opciones</button>
   <div class="hint">Consigue 5 fichas en línea en el tablero de 9×9.<br>Gana 2 de 3 rondas para llevarte la partida.</div>
 </div>
@@ -461,6 +460,28 @@
   </div>
 </div>
 
+<!-- ============ PREPARACIÓN ONLINE ============ -->
+<div class="screen" id="screen-online">
+  <div class="panel">
+    <h2>🌐 Jugar en línea</h2>
+
+    <h3>Elige tu ficha</h3>
+    <div class="choice-grid" id="pieceChoicesOnline"></div>
+
+    <h3>Tu música de ambiente</h3>
+    <div class="choice-grid" id="musicChoicesOnline"></div>
+
+    <div class="hint" style="margin-top:14px">El escenario se elige al azar.<br>Cada jugador escucha su propia música.</div>
+    <div id="searchStatus" style="display:none;text-align:center;margin-top:16px;font-size:17px;color:var(--accent2)">
+      <span class="search-spin">🔄</span> <span id="searchMsg">Buscando jugador…</span>
+    </div>
+  </div>
+  <div class="setup-nav">
+    <button class="btn secondary small" id="btnOnlineBack">← Volver</button>
+    <button class="btn" id="btnSearch">🔍 Buscar jugador</button>
+  </div>
+</div>
+
 <!-- ============ JUEGO ============ -->
 <div class="screen" id="screen-game">
   <div class="hud">
@@ -469,7 +490,7 @@
       <div class="round-info" id="roundInfo">Ronda 1 de 3</div>
       <div class="score" id="scoreInfo">0 — 0</div>
     </div>
-    <div class="player-tag" id="tagAI"><span class="pc" id="hudAIPiece">⭕</span> Máquina</div>
+    <div class="player-tag" id="tagAI"><span class="pc" id="hudAIPiece">⭕</span> <span id="hudOpponentName">Máquina</span></div>
   </div>
   <div class="timer-wrap"><div id="timerBar"></div></div>
   <div id="boardWrap"><div id="board"></div></div>
@@ -485,6 +506,7 @@
   </div>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 'use strict';
 
@@ -508,7 +530,6 @@ const SCENARIOS = [
   { id: 'playa',   name: 'La playa',      cls: 'scn-playa',   prev: 'linear-gradient(180deg,#4dc3ff 40%,#f5deb3 45%)' },
   { id: 'cesped',  name: 'El césped',     cls: 'scn-cesped',  prev: 'linear-gradient(180deg,#87ceeb 30%,#4a8f29 70%)' },
   { id: 'mesa',    name: 'Una mesa',      cls: 'scn-mesa',    prev: 'repeating-linear-gradient(90deg,#5a3a22 0 8px,#6b4830 8px 16px)' },
-  { id: 'blanco',  name: 'Tablero blanco',cls: 'scn-blanco',  prev: 'linear-gradient(135deg,#e8e8ef,#cfd4e0)' },
   { id: 'ajedrez', name: 'Estilo ajedrez',cls: 'scn-ajedrez', prev: 'conic-gradient(#f0d9b5 25%,#8a5a2b 0 50%,#f0d9b5 0 75%,#8a5a2b 0)' },
 ];
 
@@ -522,11 +543,11 @@ const MUSIC_TRACKS = [
 /* ==================== ESTADO ==================== */
 const state = {
   playerPiece: PIECES[0],
-  aiPiece: PIECES[2],
-  scenario: SCENARIOS[5],
+  aiPiece: PIECES[2],      // ficha del rival (máquina o jugador remoto)
+  scenario: SCENARIOS[4],
   music: MUSIC_TRACKS[0],
-  board: [],            // 0 vacío, 1 jugador, 2 IA
-  turn: 1,              // 1 jugador, 2 IA
+  board: [],            // 0 vacío, 1 jugador local, 2 rival
+  turn: 1,              // 1 jugador local, 2 rival
   round: 1,
   scoreP: 0,
   scoreAI: 0,
@@ -534,6 +555,8 @@ const state = {
   timerId: null,
   timeLeft: TURN_SECONDS,
   aiThinking: false,
+  mode: 'ai',           // 'ai' | 'online'
+  isHost: false,
 };
 
 /* ==================== AUDIO (Web Audio API) ==================== */
@@ -708,19 +731,6 @@ const FX_BUILDERS = {
     addFx('🕯️', 'fx-float', { bottom: '6vh', right: '5vw', fontSize: '40px', animationDuration: '6s' });
     addFx('📖', 'fx-float', { top: '8vh', left: '4vw', fontSize: '36px', animationDuration: '8s', opacity: .85 });
   },
-  blanco() {
-    const shapes = [
-      ['✕', '#e07a9a'], ['◯', '#6ab7e0'], ['□', '#8fd18f'], ['△', '#e0b56a'], ['✦', '#b39ae0'],
-    ];
-    for (let i = 0; i < 12; i++) {
-      const [ch, color] = shapes[i % shapes.length];
-      addFx(ch, 'fx-riseSpin', {
-        left: rnd(2, 95) + 'vw', fontSize: rnd(18, 42) + 'px', color,
-        fontWeight: '700',
-        animationDuration: rnd(12, 24) + 's', animationDelay: rnd(0, 16) + 's',
-      });
-    }
-  },
   ajedrez() {
     const pieces = ['♘', '♖', '♕', '♔', '♗', '♙'];
     for (let i = 0; i < 10; i++) {
@@ -821,11 +831,17 @@ function resetRound() {
   state.aiThinking = false;
   buildBoard();
   // Alterna quién inicia cada ronda
-  state.turn = (state.round % 2 === 1) ? 1 : 2;
+  if (state.mode === 'online') {
+    // en ronda impar inicia el anfitrión
+    const hostStarts = state.round % 2 === 1;
+    state.turn = (hostStarts === state.isHost) ? 1 : 2;
+  } else {
+    state.turn = (state.round % 2 === 1) ? 1 : 2;
+  }
   state.playing = true;
   updateHUD();
   startTurnTimer();
-  if (state.turn === 2) scheduleAI();
+  if (state.turn === 2 && state.mode === 'ai') scheduleAI();
 }
 
 function updateHUD() {
@@ -833,6 +849,7 @@ function updateHUD() {
   document.getElementById('scoreInfo').textContent = `${state.scoreP} — ${state.scoreAI}`;
   document.getElementById('hudPlayerPiece').textContent = state.playerPiece.icon;
   document.getElementById('hudAIPiece').textContent = state.aiPiece.icon;
+  document.getElementById('hudOpponentName').textContent = state.mode === 'online' ? 'Rival' : 'Máquina';
   document.getElementById('tagPlayer').classList.toggle('turn', state.turn === 1 && state.playing);
   document.getElementById('tagAI').classList.toggle('turn', state.turn === 2 && state.playing);
 }
@@ -869,12 +886,15 @@ function stopTurnTimer() {
 
 function onTimeOut() {
   if (!state.playing) return;
+  // En línea: solo el jugador en turno genera la jugada automática
+  if (state.mode === 'online' && state.turn !== 1) return;
   // Si se agota el tiempo, se juega una casilla aleatoria automáticamente
   const empties = [];
   for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++)
     if (state.board[r][c] === 0) empties.push([r, c]);
   if (empties.length === 0) { endRound(0); return; }
   const [r, c] = empties[Math.floor(Math.random() * empties.length)];
+  if (state.mode === 'online') netSend({ type: 'move', r, c });
   placePiece(r, c, state.turn);
 }
 
@@ -883,6 +903,7 @@ function onCellClick(r, c) {
   if (!state.playing || state.turn !== 1 || state.aiThinking) return;
   if (state.board[r][c] !== 0) return;
   ensureAudio();
+  if (state.mode === 'online') netSend({ type: 'move', r, c });
   placePiece(r, c, 1);
 }
 
@@ -911,7 +932,7 @@ function placePiece(r, c, who) {
   state.turn = who === 1 ? 2 : 1;
   updateHUD();
   startTurnTimer();
-  if (state.turn === 2) scheduleAI();
+  if (state.turn === 2 && state.mode === 'ai') scheduleAI();
 }
 
 function isBoardFull() {
@@ -1015,9 +1036,29 @@ function showOverlay(emoji, msg, sub, btnText, onClick) {
   document.getElementById('ovMsg').textContent = msg;
   document.getElementById('ovSub').textContent = sub;
   const btn = document.getElementById('ovBtn');
+  btn.style.display = '';
   btn.textContent = btnText;
   btn.onclick = () => { SFX.click(); overlay.classList.remove('active'); onClick(); };
   overlay.classList.add('active');
+}
+
+function showWaitingOverlay() {
+  document.getElementById('ovEmoji').textContent = '⏳';
+  document.getElementById('ovMsg').textContent = 'Esperando al rival…';
+  document.getElementById('ovSub').textContent = 'La ronda comenzará cuando ambos estén listos';
+  document.getElementById('ovBtn').style.display = 'none';
+  overlay.classList.add('active');
+}
+
+function exitToMenu() {
+  netClose();
+  stopMusic();
+  stopTurnTimer();
+  state.playing = false;
+  overlay.classList.remove('active');
+  resetBackground();
+  showScreen('screen-menu');
+  resetGame();
 }
 
 function endRound(winner) {
@@ -1028,17 +1069,22 @@ function endRound(winner) {
   else SFX.draw();
   updateHUD();
 
+  const online = state.mode === 'online';
+  const rivalName = online ? 'Tu rival' : 'La máquina';
+  const rivalEmoji = online ? '😿' : '🤖';
+
   // ¿Alguien ganó la partida?
   if (state.scoreP >= ROUNDS_TO_WIN || state.scoreAI >= ROUNDS_TO_WIN ||
       (state.round >= MAX_ROUNDS && state.scoreP !== state.scoreAI)) {
     const playerWon = state.scoreP > state.scoreAI;
     if (playerWon) SFX.gameWin();
+    net.inMatch = false;
     setTimeout(() => showOverlay(
-      playerWon ? '🏆' : '🤖',
-      playerWon ? '¡GANASTE LA PARTIDA!' : 'La máquina ganó la partida',
+      playerWon ? '🏆' : rivalEmoji,
+      playerWon ? '¡GANASTE LA PARTIDA!' : `${rivalName} ganó la partida`,
       `Resultado final: ${state.scoreP} — ${state.scoreAI}`,
       'Volver al menú',
-      () => { stopMusic(); resetBackground(); showScreen('screen-menu'); resetGame(); }
+      exitToMenu
     ), 500);
     return;
   }
@@ -1048,12 +1094,25 @@ function endRound(winner) {
   state.round++;
 
   const title = winner === 1 ? '¡Ganaste la ronda!' :
-                winner === 2 ? 'La máquina ganó la ronda' : 'Ronda empatada';
-  const emoji = winner === 1 ? '🎉' : winner === 2 ? '🤖' : '🤝';
+                winner === 2 ? `${rivalName} ganó la ronda` : 'Ronda empatada';
+  const emoji = winner === 1 ? '🎉' : winner === 2 ? rivalEmoji : '🤝';
   showOverlay(emoji, title,
     `Marcador: ${state.scoreP} — ${state.scoreAI}` + (isExtra ? ' · ¡Ronda de desempate!' : ''),
     'Siguiente ronda ▶',
-    () => resetRound());
+    () => {
+      if (online) {
+        net.localReady = true;
+        netSend({ type: 'ready' });
+        if (net.remoteReady) {
+          net.localReady = net.remoteReady = false;
+          resetRound();
+        } else {
+          showWaitingOverlay();
+        }
+      } else {
+        resetRound();
+      }
+    });
 }
 
 function resetGame() {
@@ -1065,6 +1124,7 @@ function resetGame() {
 }
 
 function startGame() {
+  state.mode = 'ai';
   // elige ficha de la IA distinta a la del jugador
   const others = PIECES.filter(p => p.id !== state.playerPiece.id);
   state.aiPiece = others[Math.floor(Math.random() * others.length)];
@@ -1075,12 +1135,254 @@ function startGame() {
   resetRound();
 }
 
+/* ==================== MULTIJUGADOR EN LÍNEA (PeerJS) ==================== */
+const LOBBY_PREFIX = 'wlg-5enlinea-v1-lobby-';
+const LOBBY_SLOTS = 6;
+const net = {
+  peer: null, conn: null,
+  localReady: false, remoteReady: false,
+  searching: false, cancelled: false, inMatch: false,
+};
+
+function netSend(msg) {
+  if (net.conn && net.conn.open) net.conn.send(msg);
+}
+
+function netClose() {
+  net.searching = false;
+  net.inMatch = false;
+  net.localReady = net.remoteReady = false;
+  if (net.conn) { try { net.conn.close(); } catch (e) {} net.conn = null; }
+  if (net.peer) { try { net.peer.destroy(); } catch (e) {} net.peer = null; }
+}
+
+function setSearchMsg(txt) { document.getElementById('searchMsg').textContent = txt; }
+
+function resetSearchUI() {
+  document.getElementById('searchStatus').style.display = 'none';
+  document.getElementById('btnSearch').textContent = '🔍 Buscar jugador';
+}
+
+function createPeer(id) {
+  return new Promise((resolve, reject) => {
+    const p = id ? new Peer(id) : new Peer();
+    const t = setTimeout(() => { cleanup(); try { p.destroy(); } catch (e) {} reject(new Error('timeout')); }, 12000);
+    const onOpen = () => { clearTimeout(t); cleanup(); resolve(p); };
+    const onError = err => { clearTimeout(t); cleanup(); try { p.destroy(); } catch (e) {} reject(err); };
+    function cleanup() { p.off('open', onOpen); p.off('error', onError); }
+    p.on('open', onOpen);
+    p.on('error', onError);
+  });
+}
+
+// Intenta conectarse a un id; resuelve null si el peer no existe
+function tryConnect(peer, targetId) {
+  return new Promise(resolve => {
+    const conn = peer.connect(targetId, { reliable: true });
+    const onErr = err => {
+      if (err && err.type === 'peer-unavailable') { finish(null); }
+    };
+    const t = setTimeout(() => { try { conn.close(); } catch (e) {} finish(null); }, 6000);
+    let done = false;
+    function finish(result) {
+      if (done) return;
+      done = true;
+      clearTimeout(t);
+      peer.off('error', onErr);
+      resolve(result);
+    }
+    conn.on('open', () => finish(conn));
+    peer.on('error', onErr);
+  });
+}
+
+async function findMatch() {
+  net.cancelled = false;
+  net.searching = true;
+  document.getElementById('searchStatus').style.display = 'block';
+  document.getElementById('btnSearch').textContent = '✖ Cancelar búsqueda';
+  setSearchMsg('Conectando al servidor…');
+  try {
+    // 1) peer temporal para escanear el lobby
+    let peer = await createPeer();
+    if (net.cancelled) { peer.destroy(); return; }
+    net.peer = peer;
+
+    // 2) buscar un anfitrión esperando
+    for (let i = 0; i < LOBBY_SLOTS; i++) {
+      if (net.cancelled) return netClose();
+      setSearchMsg(`Buscando jugador… (${i + 1}/${LOBBY_SLOTS})`);
+      const conn = await tryConnect(peer, LOBBY_PREFIX + i);
+      if (net.cancelled) { if (conn) { try { conn.close(); } catch (e) {} } return netClose(); }
+      if (conn) { becomeGuest(conn); return; }
+    }
+
+    // 3) nadie esperando: convertirse en anfitrión en el primer hueco libre
+    try { peer.destroy(); } catch (e) {}
+    net.peer = null;
+    for (let i = 0; i < LOBBY_SLOTS; i++) {
+      if (net.cancelled) return netClose();
+      setSearchMsg('Creando sala de espera…');
+      try {
+        peer = await createPeer(LOBBY_PREFIX + i);
+        net.peer = peer;
+        becomeHost(peer);
+        return;
+      } catch (e) { /* hueco ocupado o error, probar el siguiente */ }
+    }
+    searchFailed('El lobby está lleno. Intenta de nuevo en unos minutos.');
+  } catch (e) {
+    if (!net.cancelled) searchFailed('No se pudo conectar. Revisa tu conexión a internet.');
+  }
+}
+
+function searchFailed(msg) {
+  netClose();
+  setSearchMsg('⚠ ' + msg);
+  document.getElementById('searchStatus').style.display = 'block';
+  document.getElementById('btnSearch').textContent = '🔍 Buscar jugador';
+}
+
+function becomeHost(peer) {
+  state.isHost = true;
+  setSearchMsg('Esperando a otro jugador…');
+  peer.on('connection', conn => {
+    if (net.conn) { try { conn.close(); } catch (e) {} return; } // ya hay rival
+    net.conn = conn;
+    conn.on('data', onNetData);
+    conn.on('close', onNetDisconnect);
+    conn.on('error', onNetDisconnect);
+  });
+  peer.on('error', () => { if (net.searching && !net.cancelled) searchFailed('Error de conexión.'); });
+}
+
+function becomeGuest(conn) {
+  state.isHost = false;
+  setSearchMsg('¡Jugador encontrado! Preparando partida…');
+  net.conn = conn;
+  conn.on('data', onNetData);
+  conn.on('close', onNetDisconnect);
+  conn.on('error', onNetDisconnect);
+  conn.send({ type: 'hello', piece: state.playerPiece.id });
+}
+
+function onNetData(msg) {
+  if (!msg || typeof msg !== 'object') return;
+
+  if (msg.type === 'hello' && state.isHost) {
+    // resolver fichas: si el rival eligió la misma, se le asigna otra al azar
+    const hostPiece = state.playerPiece;
+    let guestPiece = PIECES.find(p => p.id === msg.piece) || PIECES[0];
+    if (guestPiece.id === hostPiece.id) {
+      const others = PIECES.filter(p => p.id !== hostPiece.id);
+      guestPiece = others[Math.floor(Math.random() * others.length)];
+    }
+    const scn = SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)];
+    netSend({ type: 'init', scenario: scn.id, hostPiece: hostPiece.id, guestPiece: guestPiece.id });
+    startOnlineGame(scn.id, hostPiece.id, guestPiece.id);
+    return;
+  }
+
+  if (msg.type === 'init' && !state.isHost) {
+    startOnlineGame(msg.scenario, msg.guestPiece, msg.hostPiece);
+    return;
+  }
+
+  if (msg.type === 'move') {
+    if (state.playing && state.turn === 2 &&
+        msg.r >= 0 && msg.r < SIZE && msg.c >= 0 && msg.c < SIZE &&
+        state.board[msg.r][msg.c] === 0) {
+      placePiece(msg.r, msg.c, 2);
+    }
+    return;
+  }
+
+  if (msg.type === 'ready') {
+    net.remoteReady = true;
+    if (net.localReady) {
+      net.localReady = net.remoteReady = false;
+      overlay.classList.remove('active');
+      resetRound();
+    }
+    return;
+  }
+
+  if (msg.type === 'quit') {
+    net.inMatch = false;
+    netClose();
+    stopTurnTimer();
+    state.playing = false;
+    showOverlay('🏳️', 'Tu rival abandonó la partida', '¡La victoria es tuya!', 'Volver al menú', exitToMenu);
+    return;
+  }
+}
+
+function onNetDisconnect() {
+  if (!net.inMatch) return;
+  net.inMatch = false;
+  netClose();
+  stopTurnTimer();
+  state.playing = false;
+  showOverlay('🔌', 'El rival se desconectó', 'Se perdió la conexión con el otro jugador', 'Volver al menú', exitToMenu);
+}
+
+function startOnlineGame(scenarioId, localPieceId, remotePieceId) {
+  net.searching = false;
+  net.inMatch = true;
+  net.localReady = net.remoteReady = false;
+  state.mode = 'online';
+  state.playerPiece = PIECES.find(p => p.id === localPieceId) || PIECES[0];
+  state.aiPiece = PIECES.find(p => p.id === remotePieceId) || PIECES[2];
+  state.scenario = SCENARIOS.find(s => s.id === scenarioId) || SCENARIOS[0];
+  resetSearchUI();
+  resetGame();
+  applyScenario(state.scenario);
+  showScreen('screen-game');
+  startMusic();
+  resetRound();
+}
+
+function buildOnlineSetup() {
+  buildChoices('pieceChoicesOnline', PIECES,
+    p => `<span class="icon">${p.icon}</span><span>${p.name}</span>`,
+    p => { state.playerPiece = p; },
+    state.playerPiece.id);
+
+  buildChoices('musicChoicesOnline', MUSIC_TRACKS,
+    m => `<span class="icon">${m.icon}</span><span>${m.name}</span>`,
+    m => { state.music = m; if (state.music.id !== 'none') { startMusic(); } else stopMusic(); },
+    state.music.id);
+}
+
 /* ==================== EVENTOS ==================== */
 document.getElementById('btnStart').onclick = () => {
   ensureAudio(); SFX.click();
   buildSetupScreen();
   applyScenario(state.scenario);
   showScreen('screen-setup');
+};
+document.getElementById('btnOnline').onclick = () => {
+  ensureAudio(); SFX.click();
+  buildOnlineSetup();
+  resetSearchUI();
+  showScreen('screen-online');
+};
+document.getElementById('btnOnlineBack').onclick = () => {
+  SFX.click(); stopMusic();
+  net.cancelled = true;
+  netClose();
+  resetSearchUI();
+  showScreen('screen-menu');
+};
+document.getElementById('btnSearch').onclick = () => {
+  ensureAudio(); SFX.click();
+  if (net.searching) {
+    net.cancelled = true;
+    netClose();
+    resetSearchUI();
+  } else {
+    findMatch();
+  }
 };
 document.getElementById('btnOptions').onclick = () => {
   ensureAudio(); SFX.click();
@@ -1097,12 +1399,19 @@ document.getElementById('btnPlay').onclick = () => {
   startGame();
 };
 document.getElementById('btnQuit').onclick = () => {
-  SFX.click(); stopMusic(); stopTurnTimer();
-  state.playing = false;
-  overlay.classList.remove('active');
-  resetBackground();
-  showScreen('screen-menu');
-  resetGame();
+  SFX.click();
+  if (state.mode === 'online' && net.inMatch) {
+    netSend({ type: 'quit' });
+    net.inMatch = false;
+    // dar tiempo a que el mensaje llegue antes de cerrar
+    const conn = net.conn, peer = net.peer;
+    net.conn = null; net.peer = null;
+    setTimeout(() => {
+      try { conn && conn.close(); } catch (e) {}
+      try { peer && peer.destroy(); } catch (e) {}
+    }, 600);
+  }
+  exitToMenu();
 };
 
 ['volSfx', 'volMusic'].forEach(id => {
